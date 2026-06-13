@@ -1,0 +1,24 @@
+# Print Server — Dependencies
+# Install: pip install -r requirements.txt
+
+# Web Framework
+Flask>=3.0,<4.0
+
+# YAML Configuration
+PyYAML>=6.0
+
+# Windows Printing (GDI)
+pywin32>=306
+
+# PDF Processing (render pages to images)
+PyMuPDF>=1.23.0
+
+# Image Processing
+Pillow>=10.0
+
+# Word Document Text Extraction
+python-docx>=1.1
+
+# Optional: MIME type detection
+# python-magic>=0.4.27      # Uncomment if python-magic-bin is available for Windows
+# python-magic-bin>=0.4.14  # Windows wheels for libmagic

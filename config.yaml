@@ -1,0 +1,49 @@
+# ============================================================
+# Print Server Configuration
+# ============================================================
+
+server:
+  host: "0.0.0.0"           # Listen on all interfaces (LAN access)
+  port: 8080                 # HTTP port
+  secret_key: "change-me-to-a-long-random-string-here"
+
+printer:
+  name: "Lenovo LJ2205"      # Exact printer name as shown in Windows
+  default_copies: 1
+  page_width_mm: 210         # A4 width
+  page_height_mm: 297        # A4 height
+  dpi: 600                   # Print resolution
+
+upload:
+  max_size_mb: 50            # Maximum file upload size
+  upload_dir: "./uploads"    # Temp directory for uploaded files
+  # Allowed file extensions (grouped by category)
+  allowed_extensions:
+    - [pdf]
+    - [png, jpg, jpeg, bmp, gif, tiff, tif, webp]
+    - [docx, doc]
+    - [txt, csv, log, md]
+    - [rtf, html, htm]
+
+queue:
+  max_size: 100              # Maximum queue length
+  persist_state: true        # Save queue state to disk for crash recovery
+
+auth:
+  admin_user: "admin"        # Default admin username
+  admin_password: "print123" # CHANGE THIS PASSWORD
+  session_timeout_hours: 24  # Session expires after this many hours
+
+public_access:
+  enabled: false             # Public internet access (default OFF)
+  # Only these IPs are allowed when public_access is enabled
+  whitelist_ips:
+    - "203.0.113.1"          # Example — replace with actual addresses
+
+logging:
+  dir: "./logs"              # Log directory
+  level: "INFO"              # DEBUG, INFO, WARNING, ERROR
+  max_entries_memory: 500    # In-memory ring buffer size for web display
+
+office:
+  use_com_print: false       # Set true if Microsoft Word is installed for .docx printing

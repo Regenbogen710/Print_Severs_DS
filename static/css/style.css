@@ -1,0 +1,96 @@
+/* ============================================================
+   Print Server — Custom Styles
+   ============================================================ */
+
+/* ---- Status Indicators ---- */
+.status-indicator {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.status-indicator.online {
+    background-color: #198754;
+    box-shadow: 0 0 6px rgba(25, 135, 84, 0.5);
+}
+.status-indicator.offline {
+    background-color: #dc3545;
+    box-shadow: 0 0 6px rgba(220, 53, 69, 0.5);
+}
+.status-indicator.paused {
+    background-color: #ffc107;
+    box-shadow: 0 0 6px rgba(255, 193, 7, 0.5);
+    animation: pulse 1.5s infinite;
+}
+.status-indicator.running {
+    background-color: #0dcaf0;
+    box-shadow: 0 0 6px rgba(13, 202, 240, 0.5);
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+/* ---- Task Row Status Colors ---- */
+.task-row.status-pending {
+    /* default */
+}
+.task-row.status-printing {
+    background-color: rgba(13, 202, 240, 0.08);
+}
+.task-row.status-completed {
+    background-color: rgba(25, 135, 84, 0.05);
+}
+.task-row.status-failed {
+    background-color: rgba(220, 53, 69, 0.08);
+}
+.task-row.status-cancelled {
+    background-color: rgba(108, 117, 125, 0.05);
+    opacity: 0.7;
+}
+
+/* ---- Upload Drop Zone ---- */
+#file-input:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+
+/* ---- Queue Table ---- */
+#queue-table th, #queue-table td {
+    vertical-align: middle;
+}
+
+/* ---- Log Table ---- */
+.log-error {
+    background-color: rgba(220, 53, 69, 0.06);
+}
+.log-warning {
+    background-color: rgba(255, 193, 7, 0.06);
+}
+
+/* ---- Scrollable Tables ---- */
+.table-responsive {
+    border-radius: 0;
+}
+
+/* ---- Card tweaks ---- */
+.card-header h5 {
+    font-size: 1rem;
+}
+
+/* ---- Mobile tweaks ---- */
+@media (max-width: 768px) {
+    .navbar-brand {
+        font-size: 1rem;
+    }
+    #queue-table {
+        font-size: 0.85rem;
+    }
+}
+
+/* ---- Upload alert animation ---- */
+#upload-alert {
+    transition: all 0.3s ease;
+}

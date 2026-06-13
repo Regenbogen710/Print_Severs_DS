@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}上传打印{% endblock %}
+
+{% block content %}
+<!-- Status Bar -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card {% if printer_status.ready %}border-success{% else %}border-danger{% endif %}">
+            <div class="card-body py-2 d-flex align-items-center">
+                <span class="status-indicator {% if printer_status.ready %}online{% else %}offline{% endif %} me-2"></span>
+                <div>
+                    <strong>打印机状态</strong><br>
+                    <small class="{% if printer_status.ready %}text-success{% else %}text-danger{% endif %}">
+                        {{ printer_status.status_text }}
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card {% if paused %}border-warning{% else %}border-info{% endif %}">
+            <div class="card-body py-2 d-flex align-items-center">
+                <span class="status-indicator {% if paused %}paused{% else %}running{% endif %} me-2"></span>
+                <div>
+                    <strong>队列状态</strong><br>
+                    <small>
+                        {% if paused %}
+                        <span class="text-warning">已暂停</span>
+                        {% else %}
+                        <span class="text-info">运行中</span>
+                        {% endif %}
+                        &middot; {{ queue_size }} 个待处理
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body py-2 d-flex align-items-center">
+                <i class="bi bi-info-circle me-2 text-primary"></i>
+                <div>
+                    <strong>打印机型号</strong><br>
+                    <small class="text-muted">Lenovo LJ2205</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-cloud-upload"></i> 上传文件打印</h5>
+            </div>
+            <div class="card-body">
+                <form id="upload-form" enctype="multipart/form-data">
+                    <div class="row align-items-end">
+                        <div class="col-md-8 mb-3">
+                            <label for="file-input" class="form-label">选择文件</label>
+                            <input type="file" class="form-control" id="file-input" name="file"
+                                   accept=".pdf,.png,.jpg,.jpeg,.bmp,.gif,.tiff,.tif,.webp,.docx,.doc,.txt,.csv,.log,.md,.rtf,.html,.htm"
+                                   required>
+                            <div class="form-text">
+                                支持 PDF、图片 (PNG/JPG/BMP/GIF/TIFF/WEBP)、Word (.docx/.doc)、文本 (.txt/.csv/.log/.md)、RTF、HTML
+                                &middot; 最大 50 MB
+                            </div>
+                        </div>
+                        <div class="col-md-2 mb-3">
+                            <label for="copies" class="form-label">份数</label>
+                            <input type="number" class="form-control" id="copies" value="1" min="1" max="99">
+                        </div>
+                        <div class="col-md-2 mb-3">
+                            <button type="submit" class="btn btn-primary w-100" id="upload-btn">
+                                <i class="bi bi-upload"></i> 上传
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Upload feedback -->
+                <div id="upload-alert" class="mt-2" style="display:none;"></div>
+
+                <!-- Progress bar -->
+                <div id="upload-progress" class="progress mt-2" style="display:none; height: 20px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated"
+                         role="progressbar" style="width: 0%">0%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Queue Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-list-ul"></i> 打印队列</h5>
+                <button class="btn btn-sm btn-outline-secondary" onclick="refreshQueue()">
+                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="queue-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:40px">#</th>
+                                <th>文件名</th>
+                                <th>类型</th>
+                                <th>大小</th>
+                                <th>上传时间</th>
+                                <th>状态</th>
+                                <th>信息</th>
+                            </tr>
+                        </thead>
+                        <tbody id="queue-tbody">
+                            {% if tasks %}
+                                {% for task in tasks %}
+                                <tr class="task-row status-{{ task.status }}">
+                                    <td>{{ loop.index }}</td>
+                                    <td title="{{ task.original_filename }}">{{ task.original_filename[:50] }}{% if task.original_filename|length > 50 %}...{% endif %}</td>
+                                    <td><span class="badge bg-secondary">{{ task.file_type }}</span></td>
+                                    <td>{{ task.file_size_mb }} MB</td>
+                                    <td>{{ task.upload_time[:19] }}</td>
+                                    <td><span class="badge {{ status_badge(task.status) }}">{{ status_label(task.status) }}</span></td>
+                                    <td class="text-danger small">{{ task.error_message[:60] }}</td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-4">
+                                        <i class="bi bi-inbox" style="font-size:2rem;"></i>
+                                        <p class="mt-2">队列为空，请上传文件</p>
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+// Auto-refresh queue every 5 seconds
+setInterval(refreshQueue, 5000);
+</script>
+{% endblock %}
