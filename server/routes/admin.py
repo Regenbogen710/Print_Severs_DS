@@ -1,7 +1,7 @@
-"""Admin API routes — pause, resume, delete tasks.
+"""管理 API 路由 — 暂停、恢复、删除任务。
 
-IMPORTANT: These routes are restricted to localhost (127.0.0.1).
-Even authenticated users from LAN cannot access them.
+重要：这些路由仅限于本地主机 (127.0.0.1) 访问。
+即使是局域网内的已认证用户也无法访问。
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 
 # ---------------------------------------------------------------------------
-# Pause
+# 暂停
 # ---------------------------------------------------------------------------
 
 
@@ -36,7 +36,7 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 @admin_required
 @localhost_required
 def pause_queue():
-    """Pause the print queue."""
+    """暂停打印队列。"""
     reason = request.json.get("reason", "管理员手动暂停") if request.is_json else "管理员手动暂停"
     msg = pause(reason)
     log_info(f"管理员操作: {msg}", ip=request.remote_addr or "-")
@@ -44,7 +44,7 @@ def pause_queue():
 
 
 # ---------------------------------------------------------------------------
-# Resume
+# 恢复
 # ---------------------------------------------------------------------------
 
 
@@ -52,11 +52,11 @@ def pause_queue():
 @admin_required
 @localhost_required
 def resume_queue():
-    """Resume the print queue.
+    """恢复打印队列。
 
-    Checks printer status before resuming.
+    在恢复之前检查打印机状态。
     """
-    # Pre-check printer status
+    # 预先检查打印机状态
     status = check_printer_status()
     if not status.ready:
         return jsonify({
@@ -76,7 +76,7 @@ def resume_queue():
 
 
 # ---------------------------------------------------------------------------
-# Cancel / Delete task
+# 取消 / 删除任务
 # ---------------------------------------------------------------------------
 
 
@@ -84,7 +84,7 @@ def resume_queue():
 @admin_required
 @localhost_required
 def cancel_print_task(task_id: str):
-    """Cancel a pending print task."""
+    """取消一个等待中的打印任务。"""
     ok = cancel_task(task_id)
     if not ok:
         return jsonify({"success": False, "error": "任务不存在或无法取消（只能取消等待中的任务）"}), 404
@@ -97,7 +97,7 @@ def cancel_print_task(task_id: str):
 @admin_required
 @localhost_required
 def delete_print_task(task_id: str):
-    """Delete a task entirely (removes from history and cleans up files)."""
+    """彻底删除一个任务（从历史记录中移除并清理文件）。"""
     ok = delete_task(task_id)
     if not ok:
         return jsonify({"success": False, "error": "任务不存在"}), 404
@@ -107,7 +107,7 @@ def delete_print_task(task_id: str):
 
 
 # ---------------------------------------------------------------------------
-# Clear completed
+# 清除已完成任务
 # ---------------------------------------------------------------------------
 
 
@@ -115,14 +115,14 @@ def delete_print_task(task_id: str):
 @admin_required
 @localhost_required
 def clear_completed_tasks():
-    """Clear all completed and cancelled tasks from history."""
+    """从历史记录中清除所有已完成和已取消的任务。"""
     count = clear_completed()
     log_info(f"管理员清除已完成任务: {count} 个", ip=request.remote_addr or "-")
     return jsonify({"success": True, "message": f"已清除 {count} 个任务", "count": count})
 
 
 # ---------------------------------------------------------------------------
-# Logs
+# 日志
 # ---------------------------------------------------------------------------
 
 
@@ -130,14 +130,14 @@ def clear_completed_tasks():
 @admin_required
 @localhost_required
 def view_logs():
-    """Return recent log entries."""
+    """返回最近的日志条目。"""
     count = request.args.get("count", 100, type=int)
     logs = get_recent_logs(min(count, 500))
     return jsonify({"logs": logs})
 
 
 # ---------------------------------------------------------------------------
-# Full queue state (for admin panel)
+# 完整队列状态（供管理面板使用）
 # ---------------------------------------------------------------------------
 
 
@@ -145,7 +145,7 @@ def view_logs():
 @admin_required
 @localhost_required
 def full_state():
-    """Return complete server state for admin panel."""
+    """返回完整的服务器状态供管理面板使用。"""
     from server.services.printer import check_printer_status as ps
 
     printer_status = ps()

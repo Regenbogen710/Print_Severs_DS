@@ -1,4 +1,4 @@
-"""Web page routes — serve HTML pages."""
+"""网页路由 — 提供 HTML 页面服务。"""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ web_bp = Blueprint("web", __name__)
 
 
 # ---------------------------------------------------------------------------
-# Login page
+# 登录页面
 # ---------------------------------------------------------------------------
 
 
 @web_bp.route("/login", methods=["GET", "POST"])
 def login_page():
-    """Login form page."""
+    """登录表单页面。"""
     error = None
 
     if request.method == "POST":
@@ -34,7 +34,7 @@ def login_page():
         else:
             error = message
 
-    # If already logged in, redirect to index
+    # 如果已登录，重定向到首页
     if is_logged_in():
         return redirect(url_for("web.index"))
 
@@ -42,31 +42,31 @@ def login_page():
 
 
 # ---------------------------------------------------------------------------
-# Logout
+# 登出
 # ---------------------------------------------------------------------------
 
 
 @web_bp.route("/logout")
 def logout_page():
-    """Clear session and redirect to login."""
+    """清除会话并重定向到登录页。"""
     logout()
     return redirect(url_for("web.login_page"))
 
 
 # ---------------------------------------------------------------------------
-# Main page — upload + queue
+# 主页面 — 文件上传 + 队列
 # ---------------------------------------------------------------------------
 
 
 @web_bp.route("/")
 @login_required
 def index():
-    """Main page with file upload and print queue."""
+    """主页面，包含文件上传和打印队列。"""
     tasks = get_all_tasks()
     paused = is_paused()
     qsize = queue_size()
 
-    # Get printer status for display
+    # 获取打印机状态用于页面展示
     printer_status = check_printer_status()
 
     return render_template(
@@ -80,14 +80,14 @@ def index():
 
 
 # ---------------------------------------------------------------------------
-# Admin panel
+# 管理面板
 # ---------------------------------------------------------------------------
 
 
 @web_bp.route("/admin")
 @login_required
 def admin_page():
-    """Admin management page."""
+    """管理员管理页面。"""
     tasks = get_all_tasks()
     paused = is_paused()
     qsize = queue_size()

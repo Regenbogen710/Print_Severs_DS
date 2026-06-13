@@ -1,8 +1,8 @@
-"""Printer service — status checking + GDI-based print execution.
+"""打印机服务 — 状态检查 + 基于 GDI 的打印执行。
 
-Target: Lenovo LJ2205 (GDI / host-based monochrome laser printer).
+目标打印机: Lenovo LJ2205（GDI/主机端单色激光打印机）。
 
-Uses Windows GDI via pywin32 to render content for the printer driver.
+使用 Windows GDI（通过 pywin32）为打印机驱动渲染打印内容。
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from server.services.logger import warning as log_warning
 from server.services.logger import error as log_error
 
 # ---------------------------------------------------------------------------
-# Windows-specific imports (graceful fallback for non-Windows dev)
+# Windows 专用导入（非 Windows 开发环境优雅降级）
 # ---------------------------------------------------------------------------
 
 _WIN32_AVAILABLE = False
@@ -34,7 +34,7 @@ except ImportError:
     pass
 
 # ---------------------------------------------------------------------------
-# Printer status constants (from win32print / Windows SDK)
+# 打印机状态常量（来自 win32print / Windows SDK）
 # ---------------------------------------------------------------------------
 
 PRINTER_STATUS_OK = 0x00000000
@@ -64,7 +64,7 @@ PRINTER_STATUS_DOOR_OPEN = 0x00400000
 PRINTER_STATUS_SERVER_UNKNOWN = 0x00800000
 PRINTER_STATUS_POWER_SAVE = 0x01000000
 
-# Map status bits to human-readable descriptions
+# 将状态位映射为人类可读的描述
 _STATUS_DESCRIPTIONS = {
     PRINTER_STATUS_PAUSED: "打印机已暂停",
     PRINTER_STATUS_ERROR: "打印机错误",
@@ -93,7 +93,7 @@ _STATUS_DESCRIPTIONS = {
     PRINTER_STATUS_POWER_SAVE: "节能模式",
 }
 
-# Status bits that indicate the printer is NOT ready
+# 表示打印机未就绪的状态位
 _ERROR_STATUS_BITS = (
     PRINTER_STATUS_ERROR
     | PRINTER_STATUS_PAPER_JAM
@@ -107,7 +107,7 @@ _ERROR_STATUS_BITS = (
     | PRINTER_STATUS_OUT_OF_MEMORY
 )
 
-# Status bits that are non-critical (printer can still print)
+# 非关键状态位（打印机仍可继续打印）
 _WARNING_STATUS_BITS = (
     PRINTER_STATUS_TONER_LOW
     | PRINTER_STATUS_WARMING_UP
@@ -120,13 +120,13 @@ _WARNING_STATUS_BITS = (
 
 @dataclass
 class PrinterStatus:
-    """Structured printer status result."""
+    """结构化的打印机状态结果。"""
 
     online: bool
-    ready: bool              # True if printer can accept jobs
-    status_code: int         # Raw status bitmask
-    status_text: str         # Overall status description
-    details: List[str]       # Individual status flags decoded
+    ready: bool              # 打印机是否可以接受打印任务时为 True
+    status_code: int         # 原始状态位掩码
+    status_text: str         # 整体状态描述
+    details: List[str]       # 已解码的各个状态标志
 
     def to_dict(self) -> dict:
         return {
@@ -139,14 +139,14 @@ class PrinterStatus:
 
 
 # ---------------------------------------------------------------------------
-# Status checking
+# 状态检查
 # ---------------------------------------------------------------------------
 
 
 def check_printer_status(printer_name: str | None = None) -> PrinterStatus:
-    """Check the current status of the Lenovo LJ2205 printer.
+    """检查 Lenovo LJ2205 打印机的当前状态。
 
-    Returns a PrinterStatus object describing the printer's state.
+    返回一个 PrinterStatus 对象，描述打印机的状态。
     """
     if printer_name is None:
         printer_name = get_config()["printer"]["name"]
@@ -165,7 +165,7 @@ def check_printer_status(printer_name: str | None = None) -> PrinterStatus:
         try:
             info = win32print.GetPrinter(handle, 2)
             status_code = info.get("Status", 0)
-            # cJobs = info.get("cJobs", 0)  # number of jobs queued
+            # cJobs = info.get("cJobs", 0)  # 队列中的打印任务数
         finally:
             win32print.ClosePrinter(handle)
     except Exception as exc:
@@ -178,7 +178,7 @@ def check_printer_status(printer_name: str | None = None) -> PrinterStatus:
             details=[msg],
         )
 
-    # Decode status bits
+    # 解码状态位
     details: List[str] = []
     has_error = False
     has_warning = False
@@ -194,13 +194,13 @@ def check_printer_status(printer_name: str | None = None) -> PrinterStatus:
             elif bit & _WARNING_STATUS_BITS:
                 has_warning = True
 
-    # Determine overall state
+    # 判断整体状态
     online = not (status_code & PRINTER_STATUS_OFFLINE) and not (
         status_code & PRINTER_STATUS_NOT_AVAILABLE
     )
     ready = not has_error and status_code != -1
 
-    # Build summary text
+    # 构建摘要文本
     if status_code == 0:
         status_text = "就绪"
     elif has_error:
@@ -221,18 +221,18 @@ def check_printer_status(printer_name: str | None = None) -> PrinterStatus:
 
 
 # ---------------------------------------------------------------------------
-# GDI Print execution
+# GDI 打印执行
 # ---------------------------------------------------------------------------
 
-# Device capability constants (from wingdi.h)
-HORZRES = 8          # Printable width in device units
-VERTRES = 10         # Printable height in device units
-LOGPIXELSX = 88      # DPI in X direction
-LOGPIXELSY = 90      # DPI in Y direction
-PHYSICALWIDTH = 110  # Physical page width
-PHYSICALHEIGHT = 111 # Physical page height
-PHYSICALOFFSETX = 112  # Left margin
-PHYSICALOFFSETY = 113  # Top margin
+# 设备能力常量（来自 wingdi.h）
+HORZRES = 8          # 可打印宽度（设备单位）
+VERTRES = 10         # 可打印高度（设备单位）
+LOGPIXELSX = 88      # X 方向 DPI
+LOGPIXELSY = 90      # Y 方向 DPI
+PHYSICALWIDTH = 110  # 物理页面宽度
+PHYSICALHEIGHT = 111 # 物理页面高度
+PHYSICALOFFSETX = 112  # 左边距
+PHYSICALOFFSETY = 113  # 上边距
 
 
 def print_file(
@@ -241,16 +241,16 @@ def print_file(
     printer_name: str | None = None,
     copies: int = 1,
 ) -> Tuple[bool, str]:
-    """Print a file to the Lenovo LJ2205 printer.
+    """将文件打印到 Lenovo LJ2205 打印机。
 
-    Args:
-        file_path: Path to the file to print.
-        file_type: File type category ("pdf", "image", "text", "docx").
-        printer_name: Printer name (uses config default if None).
-        copies: Number of copies.
+    参数:
+        file_path: 要打印的文件路径。
+        file_type: 文件类型分类（"pdf"、"image"、"text"、"docx"）。
+        printer_name: 打印机名称（为 None 时使用 config 默认值）。
+        copies: 打印份数。
 
-    Returns:
-        (success, error_message) tuple.
+    返回:
+        (success, error_message) 元组。
     """
     if printer_name is None:
         printer_name = get_config()["printer"]["name"]
@@ -287,12 +287,12 @@ def print_file(
 
 
 # ---------------------------------------------------------------------------
-# Image printing
+# 图片打印
 # ---------------------------------------------------------------------------
 
 
 def _print_image(file_path: str, printer_name: str) -> Tuple[bool, str]:
-    """Print an image file via GDI."""
+    """通过 GDI 打印图片文件。"""
     try:
         from PIL import Image, ImageWin
     except ImportError:
@@ -303,11 +303,11 @@ def _print_image(file_path: str, printer_name: str) -> Tuple[bool, str]:
     except Exception as exc:
         return False, f"无法打开图片: {exc}"
 
-    # Convert to RGB if necessary (handles RGBA, P, CMYK, etc.)
+    # 如有必要，转换为 RGB（处理 RGBA、P、CMYK 等模式）
     if img.mode not in ("RGB", "L", "1"):
         img = img.convert("RGB")
 
-    # For a monochrome printer, convert to grayscale for predictable output
+    # 对于单色打印机，转换为灰度以获得可预测的输出
     cfg = get_config()
     dpi_target = cfg["printer"].get("dpi", 600)
 
@@ -315,7 +315,7 @@ def _print_image(file_path: str, printer_name: str) -> Tuple[bool, str]:
         hdc = win32ui.CreateDC()
         hdc.CreatePrinterDC(printer_name)
 
-        # Get printer capabilities
+        # 获取打印机能力参数
         printer_dpi_x = hdc.GetDeviceCaps(LOGPIXELSX)
         printer_dpi_y = hdc.GetDeviceCaps(LOGPIXELSY)
         printable_w = hdc.GetDeviceCaps(HORZRES)
@@ -323,48 +323,48 @@ def _print_image(file_path: str, printer_name: str) -> Tuple[bool, str]:
         offset_x = hdc.GetDeviceCaps(PHYSICALOFFSETX)
         offset_y = hdc.GetDeviceCaps(PHYSICALOFFSETY)
 
-        # Calculate image dimensions at printer resolution
+        # 按打印机分辨率计算图片尺寸
         img_w_inches = img.width / dpi_target if hasattr(img, "info") and "dpi" in img.info else img.width / 200
         img_h_inches = img.height / dpi_target if hasattr(img, "info") and "dpi" in img.info else img.height / 200
 
-        # Try to get image DPI from EXIF
+        # 尝试从 EXIF 获取图片 DPI
         img_dpi = img.info.get("dpi", None)
         if img_dpi and isinstance(img_dpi, tuple) and len(img_dpi) >= 2:
             img_w_inches = img.width / img_dpi[0]
             img_h_inches = img.height / img_dpi[1]
 
-        # Convert inches to device units
+        # 将英寸转换为设备单位
         img_w_dev = int(img_w_inches * printer_dpi_x)
         img_h_dev = int(img_h_inches * printer_dpi_y)
 
-        # Calculate available printable area in inches
+        # 计算可用的可打印区域（英寸）
         printable_w_inches = printable_w / printer_dpi_x
         printable_h_inches = printable_h / printer_dpi_y
 
-        # Scale to fit within printable area
+        # 缩放以适应可打印区域
         scale_w = printable_w / img_w_dev if img_w_dev > 0 else 1
         scale_h = printable_h / img_h_dev if img_h_dev > 0 else 1
-        scale = min(scale_w, scale_h, 1.0)  # Don't upscale
+        scale = min(scale_w, scale_h, 1.0)  # 不进行放大
 
         print_w = int(img_w_dev * scale)
         print_h = int(img_h_dev * scale)
 
-        # Center on page
+        # 在页面上居中
         x = offset_x + (printable_w - print_w) // 2
         y = offset_y + (printable_h - print_h) // 2
 
-        # If image needs to be resized for printing
+        # 如果图片需要为打印而调整大小
         if scale < 1.0:
             new_w = int(img.width * scale)
             new_h = int(img.height * scale)
             if new_w > 0 and new_h > 0:
                 img = img.resize((new_w, new_h), Image.LANCZOS)
 
-        # Start the print job
+        # 开始打印任务
         hdc.StartDoc("PrintServer - Image")
         hdc.StartPage()
 
-        # Draw image onto printer DC
+        # 将图片绘制到打印机 DC 上
         dib = ImageWin.Dib(img)
         dib.draw(hdc.GetHandleOutput(), (x, y, x + print_w, y + print_h))
 
@@ -384,12 +384,12 @@ def _print_image(file_path: str, printer_name: str) -> Tuple[bool, str]:
 
 
 # ---------------------------------------------------------------------------
-# PDF printing (via PyMuPDF → image per page)
+# PDF 打印（通过 PyMuPDF 逐页渲染为图片）
 # ---------------------------------------------------------------------------
 
 
 def _print_pdf(file_path: str, printer_name: str) -> Tuple[bool, str]:
-    """Print a PDF by rendering each page to an image, then printing via GDI."""
+    """通过将每页渲染为图片，再通过 GDI 打印 PDF。"""
     try:
         import fitz  # PyMuPDF
     except ImportError:
@@ -410,25 +410,25 @@ def _print_pdf(file_path: str, printer_name: str) -> Tuple[bool, str]:
         try:
             page = doc[page_num]
 
-            # Render page to a pixmap (image) at target DPI
-            # zoom factor: target_dpi / 72 (PDF default DPI is 72)
+            # 以目标 DPI 将页面渲染为像素图（图片）
+            # 缩放因子: target_dpi / 72（PDF 默认 DPI 为 72）
             zoom = dpi_target / 72.0
             mat = fitz.Matrix(zoom, zoom)
             pix = page.get_pixmap(matrix=mat)
 
-            # Convert to PIL Image
+            # 转换为 PIL Image
             from PIL import Image
 
-            if pix.n >= 4:  # CMYK or RGBA
+            if pix.n >= 4:  # CMYK 或 RGBA
                 img = Image.frombytes("RGBA", [pix.width, pix.height], pix.samples)
-                img = img.convert("L")  # Convert to grayscale for monochrome printer
-            elif pix.n == 3:  # RGB
+                img = img.convert("L")  # 转换为灰度（适用于单色打印机）
+            elif pix.n == 3:  # RGB 色彩模式
                 img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                 img = img.convert("L")
-            else:  # Grayscale
+            else:  # 灰度
                 img = Image.frombytes("L", [pix.width, pix.height], pix.samples)
 
-            # Save to temp file for printing
+            # 保存到临时文件以供打印
             import tempfile
 
             tmp_path = os.path.join(
@@ -442,7 +442,7 @@ def _print_pdf(file_path: str, printer_name: str) -> Tuple[bool, str]:
                     doc.close()
                     return False, f"PDF 第 {page_num + 1} 页打印失败: {err}"
             finally:
-                # Clean up temp file
+                # 清理临时文件
                 try:
                     os.unlink(tmp_path)
                 except Exception:
@@ -460,14 +460,14 @@ def _print_pdf(file_path: str, printer_name: str) -> Tuple[bool, str]:
 
 
 # ---------------------------------------------------------------------------
-# Text file printing
+# 文本文件打印
 # ---------------------------------------------------------------------------
 
 
 def _print_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
-    """Print a plain text file using GDI TextOut.
+    """使用 GDI TextOut 打印纯文本文件。
 
-    Handles pagination, wrapping, and CJK text.
+    处理分页、自动换行和中日韩（CJK）文本。
     """
     try:
         with open(file_path, "r", encoding="utf-8", errors="replace") as f:
@@ -482,15 +482,15 @@ def _print_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
         hdc = win32ui.CreateDC()
         hdc.CreatePrinterDC(printer_name)
 
-        # Get printer metrics
+        # 获取打印机度量参数
         printable_w = hdc.GetDeviceCaps(HORZRES)
         printable_h = hdc.GetDeviceCaps(VERTRES)
         offset_x = hdc.GetDeviceCaps(PHYSICALOFFSETX)
         offset_y = hdc.GetDeviceCaps(PHYSICALOFFSETY)
         dpi_y = hdc.GetDeviceCaps(LOGPIXELSY)
 
-        # Select a monospace font that supports CJK
-        # 10 point at printer DPI
+        # 选择支持中日韩（CJK）的等宽字体
+        # 10 磅，按打印机 DPI 换算
         font_size = 10
         font_height = -int(font_size * dpi_y / 72)
 
@@ -501,26 +501,26 @@ def _print_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
         })
         old_font = hdc.SelectObject(font)
 
-        # Calculate chars per line and lines per page
-        # Get average char width for the selected font
-        # For Consolas at 10pt on 600 DPI printer
-        char_width = int(font_size * dpi_y / 72 * 0.6)  # Approximate
+        # 计算每行字符数和每页行数
+        # 获取所选字体的平均字符宽度
+        # 对于 Consolas 10pt 在 600 DPI 打印机上的情况
+        char_width = int(font_size * dpi_y / 72 * 0.6)  # 近似值
         line_height = int(font_size * dpi_y / 72 * 1.2)
 
         chars_per_line = max(1, (printable_w - offset_x * 2) // char_width)
         lines_per_page = max(1, (printable_h - offset_y * 2) // line_height)
 
-        # Split text into lines (handle both \n and long lines)
+        # 将文本拆分为行（同时处理 \n 和长行）
         raw_lines = text.splitlines()
 
-        # Word-wrap each line
+        # 对每行进行自动换行
         wrapped_lines = []
         for line in raw_lines:
             if line == "":
                 wrapped_lines.append("")
                 continue
             while len(line) > chars_per_line:
-                # Try to break at a space
+                # 尝试在空格处断行
                 break_at = chars_per_line
                 space_idx = line.rfind(" ", 0, chars_per_line)
                 if space_idx > chars_per_line // 2:
@@ -563,15 +563,15 @@ def _print_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
 
 
 # ---------------------------------------------------------------------------
-# Word document printing
+# Word 文档打印
 # ---------------------------------------------------------------------------
 
 
 def _print_docx(file_path: str, printer_name: str) -> Tuple[bool, str]:
-    """Print a Word document.
+    """打印 Word 文档。
 
-    If config 'office.use_com_print' is True and Word is available,
-    uses COM automation. Otherwise, extracts and prints text content.
+    如果 config 中 'office.use_com_print' 为 True 且 Word 可用，
+    则使用 COM 自动化打印。否则提取文本内容进行打印。
     """
     cfg = get_config()
     use_com = cfg.get("office", {}).get("use_com_print", False)
@@ -583,7 +583,7 @@ def _print_docx(file_path: str, printer_name: str) -> Tuple[bool, str]:
 
 
 def _print_docx_via_com(file_path: str, printer_name: str) -> Tuple[bool, str]:
-    """Print .docx using Microsoft Word COM automation."""
+    """使用 Microsoft Word COM 自动化打印 .docx 文件。"""
     try:
         import win32com.client
     except ImportError:
@@ -598,10 +598,10 @@ def _print_docx_via_com(file_path: str, printer_name: str) -> Tuple[bool, str]:
 
         doc = word.Documents.Open(os.path.abspath(file_path))
 
-        # Set active printer
+        # 设置当前打印机
         word.ActivePrinter = printer_name
 
-        # Print (background=False waits for completion)
+        # 打印（Background=False 等待打印完成）
         doc.PrintOut(Background=False)
 
         log_info(f"Word 文档打印成功 (COM): {os.path.basename(file_path)}")
@@ -623,7 +623,7 @@ def _print_docx_via_com(file_path: str, printer_name: str) -> Tuple[bool, str]:
 
 
 def _print_docx_via_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
-    """Print .docx by extracting text content, then printing as text."""
+    """通过提取文本内容，再以文本方式打印 .docx 文件。"""
     try:
         from docx import Document
     except ImportError:
@@ -632,7 +632,7 @@ def _print_docx_via_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
     try:
         doc = Document(file_path)
 
-        # Extract text from paragraphs
+        # 从段落中提取文本
         lines = []
         for para in doc.paragraphs:
             text = para.text
@@ -641,9 +641,9 @@ def _print_docx_via_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
             else:
                 lines.append("")
 
-        # Also include table content
+        # 同时包含表格内容
         for table in doc.tables:
-            lines.append("")  # separator
+            lines.append("")  # 分隔符
             for row in table.rows:
                 row_text = "  |  ".join(
                     cell.text.strip() for cell in row.cells
@@ -652,7 +652,7 @@ def _print_docx_via_text(file_path: str, printer_name: str) -> Tuple[bool, str]:
 
         full_text = "\n".join(lines)
 
-        # Write to temp text file and print via text handler
+        # 写入临时文本文件，再通过文本处理器打印
         import tempfile
 
         tmp_path = os.path.join(

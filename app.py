@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Print Server — Entry Point
+"""打印服务器 — 入口点
 
-Starts the Flask web server for the Lenovo LJ2205 print service.
+启动用于联想 LJ2205 打印服务的 Flask Web 服务器。
 
-Usage:
-    python app.py                  # Default: config.yaml, 0.0.0.0:8080
-    python app.py --host 127.0.0.1 # Local only
-    python app.py --port 9090      # Custom port
-    python app.py --config prod.yaml  # Custom config file
+用法：
+    python app.py                  # 默认：config.yaml, 0.0.0.0:8080
+    python app.py --host 127.0.0.1 # 仅本机
+    python app.py --port 9090      # 自定义端口
+    python app.py --config prod.yaml  # 自定义配置文件
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import argparse
 import io
 import sys
 
-# Fix Windows console encoding for CJK output
+# 修复 Windows 控制台编码以支持中文输出
 if sys.platform == "win32":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
@@ -58,19 +58,19 @@ Examples:
 
     args = parser.parse_args()
 
-    # ---- Create app ----
+    # ---- 创建应用 ----
     from server.app import create_app
 
     app = create_app(config_path=args.config)
 
-    # ---- Determine host/port ----
+    # ---- 确定主机/端口 ----
     from server.config import get_config
 
     cfg = get_config()
     host = args.host or cfg["server"]["host"]
     port = args.port or cfg["server"]["port"]
 
-    # ---- Print startup banner ----
+    # ---- 打印启动横幅 ----
     print()
     print("=" * 60)
     print("  [Print Server] 打印服务端 — Print Server")
@@ -86,19 +86,19 @@ Examples:
     print("=" * 60)
     print()
 
-    # ---- Run ----
+    # ---- 运行 ----
     try:
         app.run(
             host=host,
             port=port,
             debug=args.debug,
             threaded=True,
-            use_reloader=False,  # Disable reloader to avoid double worker start
+            use_reloader=False,  # 禁用重载器，避免工作线程重复启动
         )
     except KeyboardInterrupt:
         print("\n正在关闭...")
 
-        # Graceful shutdown
+        # 优雅关闭
         from server.services.queue import stop_worker
         from server.services.logger import info as log_info
 

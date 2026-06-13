@@ -1,10 +1,10 @@
-"""Print queue manager — sequential job processing with pause/resume.
+"""打印队列管理器 — 顺序任务处理，支持暂停/恢复。
 
-Features:
-- In-memory FIFO queue backed by a worker daemon thread
-- State persistence (JSON snapshot) for crash recovery
-- Automatic pause on printer errors
-- Local-only resume
+功能特性：
+- 基于守护线程的内存 FIFO 队列
+- 状态持久化（JSON 快照），支持崩溃恢复
+- 打印机出错时自动暂停
+- 仅限本机恢复
 """
 
 from __future__ import annotations
@@ -24,43 +24,43 @@ from server.services.logger import error as log_error
 from server.services.printer import check_printer_status, print_file
 
 # ---------------------------------------------------------------------------
-# State
+# 状态
 # ---------------------------------------------------------------------------
 
-# Ordered queue — tasks are processed left to right
+# 有序队列 — 任务从左到右依次处理
 _queue: Deque[PrintTask] = deque()
 
-# Fast lookup by ID
+# 按 ID 快速查找
 _task_index: Dict[str, PrintTask] = {}
 
-# Pause event — when set, the worker blocks
+# 暂停事件 — 设置后，工作线程阻塞
 _pause_event = threading.Event()
-# Initially clear = not paused
+# 初始清除 = 未暂停
 _pause_event.set()
 
-# Worker thread
+# 工作线程
 _worker_thread: Optional[threading.Thread] = None
 _worker_running = False
 
-# Callback for UI notifications (set by app factory)
+# UI 通知回调（由应用工厂设置）
 _on_state_change: Optional[Callable] = None
 
-# Lock for queue mutations
+# 队列变更锁
 _lock = threading.Lock()
 
-# Path to state file
+# 状态文件路径
 _STATE_FILE = "queue_state.json"
 
 
 # ---------------------------------------------------------------------------
-# Public API — queue management
+# 公开 API — 队列管理
 # ---------------------------------------------------------------------------
 
 
 def enqueue(task: PrintTask) -> bool:
-    """Add a task to the end of the queue.
+    """将任务添加到队列末尾。
 
-    Returns False if the queue is full.
+    如果队列已满则返回 False。
     """
     max_size = get_config()["queue"]["max_size"]
     with _lock:
@@ -76,25 +76,25 @@ def enqueue(task: PrintTask) -> bool:
 
 
 def dequeue() -> Optional[PrintTask]:
-    """Remove and return the next task. Returns None if queue is empty."""
+    """移除并返回下一个任务。如果队列为空则返回 None。"""
     with _lock:
         if not _queue:
             return None
         task = _queue.popleft()
-        # Keep in index for history lookup
+        # 保留在索引中以便历史查找
         _persist()
         _notify_change()
         return task
 
 
 def cancel_task(task_id: str) -> bool:
-    """Cancel a pending task by ID. Cannot cancel a task that's already printing."""
+    """按 ID 取消待处理任务。无法取消正在打印的任务。"""
     with _lock:
         task = _task_index.get(task_id)
         if task is None:
             return False
         if task.status != TaskStatus.PENDING:
-            return False  # Only pending tasks can be cancelled
+            return False  # 只能取消待处理状态的任务
         task.status = TaskStatus.CANCELLED
         task.error_message = "用户取消"
         log_info(f"任务已取消: [{task.id}] {task.original_filename}")
@@ -104,17 +104,17 @@ def cancel_task(task_id: str) -> bool:
 
 
 def delete_task(task_id: str) -> bool:
-    """Remove a task from the index entirely. Also cleans up stored file."""
+    """从索引中完全移除任务。同时清理存储的文件。"""
     with _lock:
         task = _task_index.pop(task_id, None)
         if task is None:
             return False
-        # Remove from queue if still there
+        # 如果还在队列中则移除
         try:
             _queue.remove(task)
         except ValueError:
             pass
-        # Clean up temp file
+        # 清理临时文件
         if task.stored_path:
             from server.services.file_handler import delete_upload
             delete_upload(task.stored_path)
@@ -125,7 +125,7 @@ def delete_task(task_id: str) -> bool:
 
 
 def clear_completed() -> int:
-    """Remove all completed and cancelled tasks from the index. Returns count."""
+    """从索引中移除所有已完成和已取消的任务。返回移除的数量。"""
     with _lock:
         to_remove = [
             tid
@@ -145,9 +145,9 @@ def clear_completed() -> int:
 
 
 def get_all_tasks() -> List[dict]:
-    """Return all tasks (queue + history) as dicts, ordered by upload time."""
+    """以字典列表形式返回所有任务（队列 + 历史记录），按上传时间排序。"""
     with _lock:
-        # Build ordered list: queue tasks first, then history
+        # 构建有序列表：队列任务在前，历史记录在后
         seen = set()
         tasks = []
         for task in _queue:
@@ -161,30 +161,30 @@ def get_all_tasks() -> List[dict]:
 
 
 def get_task(task_id: str) -> Optional[PrintTask]:
-    """Look up a task by ID."""
+    """按 ID 查找任务。"""
     return _task_index.get(task_id)
 
 
 def queue_size() -> int:
-    """Return the number of tasks currently in the queue (pending + printing)."""
+    """返回当前队列中的任务数量（待处理 + 打印中）。"""
     return len(_queue)
 
 
 def is_paused() -> bool:
-    """Return True if the queue is paused."""
+    """如果队列已暂停则返回 True。"""
     return not _pause_event.is_set()
 
 
 # ---------------------------------------------------------------------------
-# Public API — pause / resume
+# 公开 API — 暂停 / 恢复
 # ---------------------------------------------------------------------------
 
 
 def pause(reason: str = "") -> str:
-    """Pause the print queue.
+    """暂停打印队列。
 
-    If a reason is provided, it's attached to the current printing task (if any).
-    Returns a status message.
+    如果提供了原因，会附加到当前正在打印的任务（如果有的话）。
+    返回状态消息。
     """
     _pause_event.clear()
     msg = "打印队列已暂停"
@@ -192,7 +192,7 @@ def pause(reason: str = "") -> str:
         msg += f": {reason}"
     log_warning(msg)
 
-    # Mark the current printing task as failed if there is one
+    # 如果有正在打印的任务，将其标记为失败
     with _lock:
         for task in _queue:
             if task.status == TaskStatus.PRINTING:
@@ -206,15 +206,14 @@ def pause(reason: str = "") -> str:
 
 
 def resume() -> str:
-    """Resume the print queue.
+    """恢复打印队列。
 
-    Returns a status message. The worker will check the printer status
-    before resuming.
+    返回状态消息。工作线程会在恢复前检查打印机状态。
     """
     if _pause_event.is_set():
         return "队列未暂停，无需恢复"
 
-    # Check printer status before resuming
+    # 恢复前检查打印机状态
     status = check_printer_status()
     if not status.ready:
         return f"无法恢复: 打印机状态异常 — {status.status_text}"
@@ -227,12 +226,12 @@ def resume() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Worker thread
+# 工作线程
 # ---------------------------------------------------------------------------
 
 
 def start_worker():
-    """Start the background worker thread that processes print jobs."""
+    """启动后台工作线程，处理打印作业。"""
     global _worker_thread, _worker_running
 
     if _worker_running:
@@ -245,21 +244,21 @@ def start_worker():
 
 
 def stop_worker():
-    """Signal the worker thread to stop."""
+    """通知工作线程停止。"""
     global _worker_running
     _worker_running = False
-    _pause_event.set()  # Unblock the worker so it can exit
+    _pause_event.set()  # 解除阻塞，让工作线程可以退出
     log_info("打印工作线程正在停止")
 
 
 def set_state_change_callback(callback: Callable):
-    """Register a callback to be invoked when queue state changes."""
+    """注册回调函数，当队列状态变化时调用。"""
     global _on_state_change
     _on_state_change = callback
 
 
 def _notify_change():
-    """Notify listeners that queue state changed."""
+    """通知监听器队列状态已更改。"""
     if _on_state_change:
         try:
             _on_state_change()
@@ -268,32 +267,32 @@ def _notify_change():
 
 
 def _worker_loop():
-    """Main worker loop — processes tasks one at a time."""
+    """主工作循环 — 逐个处理任务。"""
     log_info("打印工作线程开始运行")
 
     while _worker_running:
-        # Wait if paused
+        # 如果已暂停则等待
         _pause_event.wait()
 
-        # Get next task
+        # 获取下一个任务
         task = None
         with _lock:
             if _queue:
-                task = _queue[0]  # Peek — don't dequeue until done/failed
+                task = _queue[0]  # 查看队首 — 等任务完成或失败后再出队
 
         if task is None:
-            # No work — sleep and retry
+            # 没有任务 — 休眠后重试
             time.sleep(1)
             continue
 
-        # Only process PENDING tasks
+        # 只处理待处理状态的任务
         if task.status != TaskStatus.PENDING:
             with _lock:
                 if _queue and _queue[0] is task:
-                    _queue.popleft()  # Remove completed/cancelled from queue
+                    _queue.popleft()  # 将已完成/已取消的任务移出队列
             continue
 
-        # ---- Check printer before printing ----
+        # ---- 打印前检查打印机状态 ----
         printer_status = check_printer_status()
         if not printer_status.ready:
             reason = f"打印机不可用: {printer_status.status_text}"
@@ -301,14 +300,14 @@ def _worker_loop():
             with _lock:
                 task.status = TaskStatus.FAILED
                 task.error_message = reason
-            # Pause the queue
+            # 暂停队列
             _pause_event.clear()
             log_error(f"队列已暂停 — {reason}")
             _persist()
             _notify_change()
             continue
 
-        # ---- Execute print ----
+        # ---- 执行打印 ----
         with _lock:
             task.status = TaskStatus.PRINTING
             _notify_change()
@@ -327,9 +326,9 @@ def _worker_loop():
             copies=copies,
         )
 
-        # ---- Handle result ----
+        # ---- 处理结果 ----
         with _lock:
-            # Remove from queue head
+            # 从队列头部移除
             if _queue and _queue[0] is task:
                 _queue.popleft()
 
@@ -341,11 +340,11 @@ def _worker_loop():
                 task.status = TaskStatus.FAILED
                 task.error_message = error_msg
                 log_error(f"打印失败: [{task.id}] {task.original_filename} — {error_msg}")
-                # Pause queue on failure
+                # 失败时暂停队列
                 _pause_event.clear()
                 log_warning("队列已暂停（打印失败）")
 
-        # Clean up temp file after printing (keep on failure for debugging)
+        # 打印后清理临时文件（失败时保留以便调试）
         if success and task.stored_path:
             from server.services.file_handler import delete_upload
             delete_upload(task.stored_path)
@@ -357,12 +356,12 @@ def _worker_loop():
 
 
 # ---------------------------------------------------------------------------
-# State persistence
+# 状态持久化
 # ---------------------------------------------------------------------------
 
 
 def _persist():
-    """Save queue state to a JSON file for crash recovery."""
+    """将队列状态保存到 JSON 文件，用于崩溃恢复。"""
     if not get_config()["queue"].get("persist_state", True):
         return
 
@@ -376,7 +375,7 @@ def _persist():
                     for tid, t in _task_index.items()
                     if t not in _queue
                 ],
-                # Extra fields needed for full deserialization
+                # 完整反序列化所需的额外字段
                 "task_details": {
                     tid: {
                         **t.to_dict(),
@@ -392,9 +391,9 @@ def _persist():
 
 
 def restore_state():
-    """Restore queue state from the JSON state file.
+    """从 JSON 状态文件恢复队列状态。
 
-    Called once at startup. Tasks that were PENDING or PRINTING are reset to PENDING.
+    启动时调用一次。原本为待处理或打印中的任务会重置为待处理状态。
     """
     if not os.path.exists(_STATE_FILE):
         log_info("未找到队列状态文件，从空队列开始")
@@ -407,13 +406,13 @@ def restore_state():
         with _lock:
             task_details = data.get("task_details", {})
 
-            # Restore history first
+            # 先恢复历史记录
             for td in task_details.values():
                 task = PrintTask.from_dict(td)
                 task.stored_path = td.get("stored_path", "")
                 _task_index[task.id] = task
 
-            # Restore queue order
+            # 恢复队列顺序
             for td in data.get("tasks", []):
                 task = _task_index.get(td["id"])
                 if task is None:
@@ -421,14 +420,14 @@ def restore_state():
                     task.stored_path = task_details.get(td["id"], {}).get("stored_path", "")
                     _task_index[task.id] = task
 
-                # Reset in-progress tasks back to pending
+                # 将进行中的任务重置为待处理状态
                 if task.status in (TaskStatus.PRINTING,):
                     task.status = TaskStatus.PENDING
                     task.error_message = ""
 
                 _queue.append(task)
 
-            # Restore pause state
+            # 恢复暂停状态
             was_paused = data.get("paused", False)
             if was_paused:
                 _pause_event.clear()

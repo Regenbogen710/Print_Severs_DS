@@ -1,15 +1,15 @@
 /**
- * Print Server — Frontend JavaScript
+ * 打印服务器 — 前端 JavaScript
  *
- * Handles:
- * - File upload via AJAX (FormData + XMLHttpRequest for progress)
- * - Queue status polling and table refresh
- * - Admin controls (pause, resume, delete, cancel)
- * - Status indicator updates
+ * 处理：
+ * - 通过 AJAX 上传文件（FormData + XMLHttpRequest 显示进度）
+ * - 队列状态轮询和表格刷新
+ * - 管理控制（暂停、恢复、删除、取消）
+ * - 状态指示器更新
  */
 
 // =========================================================================
-// Status helpers
+// 状态辅助函数
 // =========================================================================
 
 const STATUS_LABELS = {
@@ -38,7 +38,7 @@ function statusBadge(status) {
 
 
 // =========================================================================
-// Upload
+// 上传
 // =========================================================================
 
 const uploadForm = document.getElementById('upload-form');
@@ -65,20 +65,20 @@ function uploadFile() {
     const file = fileInput.files[0];
     const copies = parseInt(copiesInput.value) || 1;
 
-    // Quick client-side check
+    // 快速客户端检查
     const maxSize = 50 * 1024 * 1024; // 50 MB
     if (file.size > maxSize) {
         showAlert(`文件过大: ${(file.size / 1024 / 1024).toFixed(1)} MB，最大 50 MB`, 'danger');
         return;
     }
 
-    // Build FormData
+    // 构建 FormData
     const formData = new FormData();
     formData.append('file', file);
-    // copies handled server-side... actually add it too
+    // 份数由服务端处理……其实也添加到请求中
     formData.append('copies', copies);
 
-    // Disable button & show progress
+    // 禁用按钮并显示进度
     uploadBtn.disabled = true;
     uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 上传中...';
     alertDiv.style.display = 'none';
@@ -90,7 +90,7 @@ function uploadFile() {
 
     const xhr = new XMLHttpRequest();
 
-    // Progress
+    // 进度
     xhr.upload.addEventListener('progress', function(e) {
         if (e.lengthComputable && progressBar) {
             const pct = Math.round((e.loaded / e.total) * 100);
@@ -99,7 +99,7 @@ function uploadFile() {
         }
     });
 
-    // Complete
+    // 完成
     xhr.addEventListener('load', function() {
         uploadBtn.disabled = false;
         uploadBtn.innerHTML = '<i class="bi bi-upload"></i> 上传';
@@ -134,7 +134,7 @@ function uploadFile() {
         }
     });
 
-    // Error
+    // 错误
     xhr.addEventListener('error', function() {
         uploadBtn.disabled = false;
         uploadBtn.innerHTML = '<i class="bi bi-upload"></i> 上传';
@@ -148,7 +148,7 @@ function uploadFile() {
 
 
 // =========================================================================
-// Queue refresh
+// 队列刷新
 // =========================================================================
 
 function refreshQueue() {
@@ -202,11 +202,11 @@ function updateQueueTable(tasks) {
 }
 
 function updateStatusBar(data) {
-    // Update queue size display
+    // 更新队列大小显示
     const paused = data.paused;
     const qsize = data.queue_size;
 
-    // Find status cards and update
+    // 查找状态卡片并更新
     const cards = document.querySelectorAll('.card .card-body');
     cards.forEach(function(body) {
         const smalls = body.querySelectorAll('small');
@@ -217,7 +217,7 @@ function updateStatusBar(data) {
                 } else {
                     small.innerHTML = '<span class="text-info">运行中</span> · ' + qsize + ' 个待处理';
                 }
-                // Update the indicator dot too
+                // 同时更新状态指示点
                 const indicator = body.querySelector('.status-indicator');
                 if (indicator) {
                     indicator.className = 'status-indicator me-2 ' + (paused ? 'paused' : 'running');
@@ -229,7 +229,7 @@ function updateStatusBar(data) {
 
 
 // =========================================================================
-// Admin controls
+// 管理控制
 // =========================================================================
 
 function pauseQueue() {
@@ -273,7 +273,7 @@ function adminAction(url, method, body) {
                 showAdminAlert(result.data.error || '管理操作仅限本机执行', 'danger');
             } else if (result.data.success) {
                 showAdminAlert(result.data.message || '操作成功', 'success');
-                // Refresh page data
+                // 刷新页面数据
                 setTimeout(refreshAdminPage, 500);
             } else {
                 showAdminAlert(result.data.error || '操作失败', 'danger');
@@ -294,12 +294,12 @@ function showAdminAlert(msg, type) {
 }
 
 function refreshAdmin() {
-    // Refresh queue table on admin page
+    // 刷新管理页面的队列表格
     fetch('/api/admin/state')
         .then(function(resp) { return resp.json(); })
         .then(function(data) {
             updateAdminTasksTable(data.tasks);
-            // Update pause/resume buttons
+            // 更新暂停/恢复按钮
             const btnPause = document.getElementById('btn-pause');
             const btnResume = document.getElementById('btn-resume');
             if (data.paused) {
@@ -317,8 +317,8 @@ function refreshAdmin() {
 
 function refreshAdminPage() {
     refreshAdmin();
-    // Also refresh the full page periodically by reloading
-    // Only every 30 seconds to not be disruptive
+    // 也通过重新加载定期刷新整个页面
+    // 仅每30秒刷新一次，避免打扰
 }
 
 function updateAdminTasksTable(tasks) {
@@ -355,7 +355,7 @@ function updateAdminTasksTable(tasks) {
 
 
 // =========================================================================
-// Utility
+// 工具函数
 // =========================================================================
 
 function showAlert(msg, type) {
@@ -365,7 +365,7 @@ function showAlert(msg, type) {
     alertDiv.className = 'alert alert-' + type + ' alert-dismissible fade show mt-2';
     alertDiv.innerHTML = msg +
         '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
-    // Auto-hide after 5 seconds
+    // 5 秒后自动隐藏
     setTimeout(function() {
         alertDiv.style.display = 'none';
     }, 5000);

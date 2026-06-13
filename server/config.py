@@ -1,4 +1,4 @@
-"""Configuration loader — reads config.yaml with defaults."""
+"""配置加载器 — 读取 config.yaml 并合并默认值。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import yaml
 
 
 # ---------------------------------------------------------------------------
-# Default values
+# 默认值
 # ---------------------------------------------------------------------------
 
 _DEFAULTS: Dict[str, Any] = {
@@ -61,7 +61,7 @@ _DEFAULTS: Dict[str, Any] = {
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
-    """Recursively merge override into base dict."""
+    """递归将 override 合并到 base 字典中。"""
     for key, value in override.items():
         if key in base and isinstance(base[key], dict) and isinstance(value, dict):
             _deep_merge(base[key], value)
@@ -71,16 +71,16 @@ def _deep_merge(base: dict, override: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Public API
+# 公共 API
 # ---------------------------------------------------------------------------
 
 _config_cache: Dict[str, Any] | None = None
 
 
 def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
-    """Load configuration from a YAML file, merging with defaults.
+    """从 YAML 文件加载配置，并与默认值合并。
 
-    The result is cached so repeated calls are free.
+    结果会被缓存，重复调用无开销。
     """
     global _config_cache
     if _config_cache is not None:
@@ -93,11 +93,11 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
             user_cfg = yaml.safe_load(f) or {}
         _deep_merge(cfg, user_cfg)
 
-    # Ensure upload dir exists
+    # 确保上传目录存在
     upload_dir = cfg["upload"]["upload_dir"]
     os.makedirs(upload_dir, exist_ok=True)
 
-    # Ensure log dir exists
+    # 确保日志目录存在
     log_dir = cfg["logging"]["dir"]
     os.makedirs(log_dir, exist_ok=True)
 
@@ -106,7 +106,7 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
 
 
 def get_config() -> Dict[str, Any]:
-    """Return the currently loaded config (loads defaults if not yet loaded)."""
+    """返回当前已加载的配置（若尚未加载则先加载默认配置）。"""
     global _config_cache
     if _config_cache is None:
         return load_config()
@@ -114,17 +114,17 @@ def get_config() -> Dict[str, Any]:
 
 
 def reload_config(config_path: str = "config.yaml") -> Dict[str, Any]:
-    """Force reload configuration from disk."""
+    """强制从磁盘重新加载配置。"""
     global _config_cache
     _config_cache = None
     return load_config(config_path)
 
 
-# ---- Convenience accessors ------------------------------------------------
+# ---- 便捷访问器 ------------------------------------------------------------
 
 
 def get_allowed_extensions() -> List[str]:
-    """Flatten the allowed_extensions groups into a single list."""
+    """将 allowed_extensions 分组展平为单个列表。"""
     flat: List[str] = []
     for group in get_config()["upload"]["allowed_extensions"]:
         flat.extend(group)

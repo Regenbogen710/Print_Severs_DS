@@ -1,10 +1,10 @@
-"""File handler — validation, sanitization, and type detection for uploads.
+"""文件处理器 — 上传文件的验证、清理和类型检测。
 
-Security guarantees:
-- Path traversal prevention
-- Filename sanitization (restrict to safe character set)
-- File extension + MIME type validation
-- Size limit enforcement
+安全性保障：
+- 路径穿越防护
+- 文件名清理（限制为安全字符集）
+- 文件扩展名 + MIME 类型验证
+- 大小限制强制执行
 """
 
 from __future__ import annotations
@@ -19,13 +19,13 @@ from server.services.logger import info as log_info
 from server.services.logger import warning as log_warning
 
 # ---------------------------------------------------------------------------
-# MIME type mapping (extension-based fallback when python-magic is unavailable)
+# MIME 类型映射（当 python-magic 不可用时，基于扩展名的回退方案）
 # ---------------------------------------------------------------------------
 
 _EXTENSION_MIME_MAP = {
-    # PDF
+    # PDF 格式
     "pdf": "application/pdf",
-    # Images
+    # 图片
     "png": "image/png",
     "jpg": "image/jpeg",
     "jpeg": "image/jpeg",
@@ -34,21 +34,21 @@ _EXTENSION_MIME_MAP = {
     "tiff": "image/tiff",
     "tif": "image/tiff",
     "webp": "image/webp",
-    # Word
+    # Word 文档
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "doc": "application/msword",
-    # Text
+    # 文本
     "txt": "text/plain",
     "csv": "text/csv",
     "log": "text/plain",
     "md": "text/markdown",
-    # Other
+    # 其他
     "rtf": "application/rtf",
     "html": "text/html",
     "htm": "text/html",
 }
 
-# Map extensions to printable category
+# 将扩展名映射为可打印类别
 _EXTENSION_CATEGORY_MAP = {
     "pdf": "pdf",
     "png": "image",
@@ -70,7 +70,7 @@ _EXTENSION_CATEGORY_MAP = {
     "htm": "text",
 }
 
-# Allowed printable MIME types (for MIME-based validation)
+# 允许的可打印 MIME 类型（用于基于 MIME 的验证）
 _ALLOWED_MIME_TYPES = {
     "application/pdf",
     "image/png",
@@ -88,20 +88,20 @@ _ALLOWED_MIME_TYPES = {
     "text/html",
 }
 
-# Maximum filename length
+# 最大文件名长度
 _MAX_FILENAME_LENGTH = 255
 
-# Allowed characters in sanitized filename:
-# - alphanumeric
-# - Chinese characters (CJK Unified Ideographs)
-# - common safe punctuation: . _ - ( ) [ ] space
+# 清理后文件名中允许的字符：
+# - 字母数字
+# - 中文字符（中日韩统一表意文字）
+# - 常见安全标点符号: . _ - ( ) [ ] 空格
 _SAFE_CHAR_RE = re.compile(
     r"[^\w\.\-一-鿿㐀-䶿\s\(\)\[\]]", re.UNICODE
 )
 
 
 # ---------------------------------------------------------------------------
-# Public API
+# 公共 API
 # ---------------------------------------------------------------------------
 
 
@@ -110,26 +110,26 @@ def validate_upload(
     file_size: int,
     file_data: bytes | None = None,
 ) -> Tuple[bool, str, str, str]:
-    """Validate an uploaded file.
+    """验证上传的文件。
 
-    Args:
-        original_filename: The filename from the upload form.
-        file_size: File size in bytes.
-        file_data: Raw file bytes (optional, for MIME detection).
+    参数:
+        original_filename: 来自上传表单的文件名。
+        file_size: 文件大小（字节）。
+        file_data: 原始文件字节（可选，用于 MIME 检测）。
 
-    Returns:
-        (valid, error_message, sanitized_name, file_category) tuple.
-        - If valid is False, error_message explains why.
-        - sanitized_name is the safe filename for storage.
-        - file_category is one of: "pdf", "image", "docx", "text".
+    返回:
+        (valid, error_message, sanitized_name, file_category) 元组。
+        - 如果 valid 为 False，error_message 说明原因。
+        - sanitized_name 是用于存储的安全文件名。
+        - file_category 取值如下: "pdf"、"image"、"docx"、"text"。
     """
     cfg = get_config()
 
-    # 1. Check filename is not empty
+    # 1. 检查文件名是否为空
     if not original_filename or not original_filename.strip():
         return False, "文件名为空", "", ""
 
-    # 2. Check file size
+    # 2. 检查文件大小
     max_size_bytes = cfg["upload"]["max_size_mb"] * 1024 * 1024
     if file_size > max_size_bytes:
         max_mb = cfg["upload"]["max_size_mb"]
@@ -143,7 +143,7 @@ def validate_upload(
     if file_size == 0:
         return False, "文件为空", "", ""
 
-    # 3. Extract and validate extension
+    # 3. 提取并验证扩展名
     ext = _get_extension(original_filename)
     if not ext:
         return False, "无法识别文件类型（无扩展名）", "", ""
@@ -157,20 +157,20 @@ def validate_upload(
             "",
         )
 
-    # 4. Sanitize filename
+    # 4. 清理文件名
     safe_name = sanitize_filename(original_filename)
     if not safe_name:
         return False, "文件名包含非法字符", "", ""
 
-    # 5. MIME type check (best effort)
+    # 5. MIME 类型检查（尽力而为）
     if file_data:
         mime_type = _detect_mime(file_data, ext)
         if mime_type and mime_type not in _ALLOWED_MIME_TYPES:
             log_warning(f"MIME 类型不匹配: {mime_type} for .{ext} file")
-            # We still allow it — MIME detection is fuzzy
-            # But we log the warning
+            # 仍然允许通过 — MIME 检测是模糊的
+            # 但我们记录警告
 
-    # 6. Determine category
+    # 6. 确定类别
     category = _EXTENSION_CATEGORY_MAP.get(ext, "")
     if not category:
         return False, f"无法确定文件类别: .{ext}", "", ""
@@ -179,33 +179,33 @@ def validate_upload(
 
 
 def sanitize_filename(filename: str) -> str:
-    """Sanitize a filename for safe storage.
+    """清理文件名以确保安全存储。
 
-    - Strips path separators (\\, /, :)
-    - Removes non-safe characters
-    - Truncates to max length
-    - Preserves extension
+    - 剥离路径分隔符（\\、/、:）
+    - 移除非安全字符
+    - 截断至最大长度
+    - 保留扩展名
     """
-    # Strip any path components
+    # 剥离所有路径组件
     basename = os.path.basename(filename)
 
-    # Remove drive letters and UNC paths
+    # 移除驱动器号和 UNC 路径
     basename = re.sub(r"^[A-Za-z]:", "", basename)
 
-    # Remove non-safe characters
+    # 移除非安全字符
     safe = _SAFE_CHAR_RE.sub("_", basename)
 
-    # Collapse multiple underscores/spaces
+    # 合并多个连续的下划线/空格
     safe = re.sub(r"_{2,}", "_", safe)
     safe = re.sub(r"\s{2,}", " ", safe)
 
-    # Trim leading/trailing dots, spaces, dashes
+    # 修剪首尾的点号、空格、短横线
     safe = safe.strip(". -")
 
     if not safe:
         return ""
 
-    # Truncate while preserving extension
+    # 截断同时保留扩展名
     if len(safe) > _MAX_FILENAME_LENGTH:
         name_part, dot, ext_part = safe.rpartition(".")
         max_name = _MAX_FILENAME_LENGTH - len(ext_part) - 1
@@ -218,29 +218,29 @@ def sanitize_filename(filename: str) -> str:
 
 
 def make_stored_filename(sanitized_name: str) -> str:
-    """Generate a unique stored filename with UUID prefix.
+    """生成带有 UUID 前缀的唯一存储文件名。
 
-    Format: {uuid12}_{sanitized_name}
-    This prevents name collisions and directory traversal attacks.
+    格式: {uuid12}_{sanitized_name}
+    这可以防止文件名冲突和目录穿越攻击。
     """
     uid = uuid.uuid4().hex[:12]
     return f"{uid}_{sanitized_name}"
 
 
 def save_upload(file_data: bytes, stored_name: str) -> str:
-    """Save uploaded file data to the uploads directory.
+    """将上传的文件数据保存到上传目录。
 
-    Returns the absolute path to the saved file.
+    返回保存后文件的绝对路径。
     """
     cfg = get_config()
     upload_dir = cfg["upload"]["upload_dir"]
     os.makedirs(upload_dir, exist_ok=True)
 
-    # Ensure stored_name doesn't contain path separators
+    # 确保 stored_name 不包含路径分隔符
     safe_name = os.path.basename(stored_name)
     file_path = os.path.join(upload_dir, safe_name)
 
-    # Resolve to absolute and verify it's still inside upload_dir
+    # 解析为绝对路径，并验证它仍在 upload_dir 内
     abs_path = os.path.abspath(file_path)
     abs_upload_dir = os.path.abspath(upload_dir)
     if not abs_path.startswith(abs_upload_dir + os.sep) and abs_path != abs_upload_dir:
@@ -254,10 +254,10 @@ def save_upload(file_data: bytes, stored_name: str) -> str:
 
 
 def delete_upload(file_path: str) -> None:
-    """Delete a temporary uploaded file."""
+    """删除临时上传的文件。"""
     try:
         if os.path.exists(file_path):
-            # Verify it's in the uploads directory
+            # 验证文件是否在上传目录中
             cfg = get_config()
             abs_upload_dir = os.path.abspath(cfg["upload"]["upload_dir"])
             abs_path = os.path.abspath(file_path)
@@ -269,18 +269,18 @@ def delete_upload(file_path: str) -> None:
 
 
 def get_file_category(filename: str) -> str:
-    """Get the printable category for a filename based on its extension."""
+    """根据扩展名获取文件的可打印类别。"""
     ext = _get_extension(filename)
     return _EXTENSION_CATEGORY_MAP.get(ext, "")
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
 def _get_extension(filename: str) -> str:
-    """Extract the lowercase file extension without the dot."""
+    """提取不带点号的小写文件扩展名。"""
     _, dot, ext = filename.rpartition(".")
     if not dot:
         return ""
@@ -288,11 +288,11 @@ def _get_extension(filename: str) -> str:
 
 
 def _detect_mime(file_data: bytes, fallback_ext: str) -> str:
-    """Detect MIME type from file data.
+    """从文件数据中检测 MIME 类型。
 
-    Tries python-magic first, falls back to extension-based mapping.
+    首先尝试 python-magic，失败则回退到基于扩展名的映射。
     """
-    # Try python-magic if available
+    # 如果可用，先尝试 python-magic
     try:
         import magic
 
@@ -302,5 +302,5 @@ def _detect_mime(file_data: bytes, fallback_ext: str) -> str:
     except Exception:
         pass
 
-    # Fall back to extension-based
+    # 回退到基于扩展名的映射
     return _EXTENSION_MIME_MAP.get(fallback_ext, "application/octet-stream")

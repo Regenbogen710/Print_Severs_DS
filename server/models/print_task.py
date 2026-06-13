@@ -1,4 +1,4 @@
-"""Print task data model."""
+"""打印任务数据模型。"""
 
 from __future__ import annotations
 
@@ -10,38 +10,38 @@ from typing import Optional
 
 
 class TaskStatus(str, Enum):
-    """Print task lifecycle states."""
+    """打印任务生命周期状态。"""
 
-    PENDING = "pending"           # Queued, waiting to print
-    PRINTING = "printing"         # Currently being sent to printer
-    COMPLETED = "completed"       # Successfully printed
-    FAILED = "failed"             # Print failed with error
-    CANCELLED = "cancelled"       # Cancelled by admin before printing
+    PENDING = "pending"           # 已排队，等待打印
+    PRINTING = "printing"         # 正在发送到打印机
+    COMPLETED = "completed"       # 已成功打印
+    FAILED = "failed"             # 打印失败，出错
+    CANCELLED = "cancelled"       # 管理员在打印前取消
 
 
 @dataclass
 class PrintTask:
-    """Represents a single print job in the queue."""
+    """表示打印队列中的单个打印作业。"""
 
-    # ---- immutable identity ----
+    # ---- 不可变标识 ----
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     original_filename: str = ""
-    file_type: str = ""           # e.g. "pdf", "png", "docx", "txt"
-    file_size: int = 0            # bytes
+    file_type: str = ""           # 文件类型，如 "pdf"、"png"、"docx"、"txt"
+    file_size: int = 0            # 文件大小（字节）
     upload_time: datetime = field(default_factory=datetime.now)
 
-    # ---- mutable state ----
+    # ---- 可变状态 ----
     status: TaskStatus = TaskStatus.PENDING
     error_message: str = ""
-    pages: int = 0                # Number of pages (filled after analysis)
-    stored_path: str = ""         # Path to temp file in uploads/
+    pages: int = 0                # 页数（分析后填充）
+    stored_path: str = ""         # uploads/ 目录下的临时文件路径
 
-    # ---- print metadata ----
+    # ---- 打印元数据 ----
     copies: int = 1
-    uploaded_by: str = ""         # Username who uploaded
+    uploaded_by: str = ""         # 上传者用户名
 
     def to_dict(self) -> dict:
-        """Serialize to JSON-compatible dict."""
+        """序列化为 JSON 兼容字典。"""
         return {
             "id": self.id,
             "original_filename": self.original_filename,
@@ -58,7 +58,7 @@ class PrintTask:
 
     @classmethod
     def from_dict(cls, d: dict) -> "PrintTask":
-        """Deserialize from dict (used for queue state restore)."""
+        """从字典反序列化（用于队列状态恢复）。"""
         task = cls(
             id=d["id"],
             original_filename=d.get("original_filename", ""),

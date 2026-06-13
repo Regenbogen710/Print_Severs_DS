@@ -1,7 +1,7 @@
-"""Structured logging service.
+"""结构化日志服务。
 
-- Writes to daily-rotated log files under logs/
-- Maintains an in-memory ring buffer for web display.
+- 写入 logs/ 目录下按日期轮转的日志文件
+- 维护内存环形缓冲区，用于 Web 展示。
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from typing import Deque, List, Optional
 from server.config import get_config
 
 # ---------------------------------------------------------------------------
-# In-memory ring buffer (thread-safe enough for our purposes)
+# 内存环形缓冲区（对于我们的用途来说已足够线程安全）
 # ---------------------------------------------------------------------------
 
 _MAX_ENTRIES: int = 500
@@ -32,13 +32,13 @@ def _make_entry(level: str, message: str, ip: str = "-") -> dict:
 
 
 def get_recent_logs(count: int = 100) -> List[dict]:
-    """Return the most recent log entries (newest first)."""
+    """返回最近的日志条目（最新的在前）。"""
     items = list(_buffer)
     return items[-count:][::-1]
 
 
 # ---------------------------------------------------------------------------
-# File logger setup
+# 文件日志设置
 # ---------------------------------------------------------------------------
 
 _file_logger: Optional[logging.Logger] = None
@@ -60,7 +60,7 @@ def _get_file_logger() -> logging.Logger:
     logger.setLevel(getattr(logging, cfg["logging"]["level"], logging.INFO))
     logger.propagate = False
 
-    # Remove existing handlers to avoid duplicates on reload
+    # 移除已有处理器，避免重载时重复
     logger.handlers.clear()
 
     fh = logging.FileHandler(log_path, encoding="utf-8")
@@ -77,27 +77,27 @@ def _get_file_logger() -> logging.Logger:
 
 
 # ---------------------------------------------------------------------------
-# Public logging API
+# 公开日志 API
 # ---------------------------------------------------------------------------
 
 
 def _log(level: str, message: str, ip: str = "-"):
-    """Core log function — writes to ring buffer + file."""
+    """核心日志函数 — 写入环形缓冲区和文件。"""
     _MAX_ENTRIES = get_config()["logging"].get("max_entries_memory", 500)
     if len(_buffer) >= _MAX_ENTRIES:
-        # deque with maxlen handles this, but if config changed...
+        # 带 maxlen 的 deque 会处理这个，但如果配置变了...
         pass
 
     entry = _make_entry(level, message, ip)
     _buffer.append(entry)
 
-    # Also write to file
+    # 同时写入文件
     try:
         fl = _get_file_logger()
         log_method = getattr(fl, level.lower(), fl.info)
         log_method(f"[{ip}] {message}")
     except Exception:
-        pass  # Don't let logging failures break the app
+        pass  # 不要让日志失败导致应用崩溃
 
 
 def info(message: str, ip: str = "-"):
@@ -116,9 +116,9 @@ def debug(message: str, ip: str = "-"):
     _log("DEBUG", message, ip)
 
 
-# Also expose as a class for convenience
+# 同时以类形式暴露，方便使用
 class PrintLogger:
-    """Logger that captures an IP address for easier contextual logging."""
+    """带 IP 地址的日志记录器，便于上下文日志记录。"""
 
     def __init__(self, ip: str = "-"):
         self.ip = ip

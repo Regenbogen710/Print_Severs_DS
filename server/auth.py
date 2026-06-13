@@ -1,7 +1,7 @@
-"""Authentication module — session-based login with decorators.
+"""认证模块 — 基于会话的登录与装饰器。
 
-Simple single-user auth (admin_user / admin_password from config).
-All users share the same credentials for simplicity.
+简单的单用户认证（从配置读取 admin_user / admin_password）。
+为简化起见，所有用户共享同一套凭据。
 """
 
 from __future__ import annotations
@@ -19,16 +19,16 @@ from server.services.logger import info as log_info
 from server.services.logger import warning as log_warning
 
 # ---------------------------------------------------------------------------
-# Rate limiting (simple in-memory)
+# 速率限制（简单的内存存储）
 # ---------------------------------------------------------------------------
 
 _MAX_LOGIN_ATTEMPTS = 10
-_LOGIN_WINDOW_SECONDS = 300  # 5 minutes
+_LOGIN_WINDOW_SECONDS = 300  # 5 分钟
 _attempts: Dict[str, List[float]] = defaultdict(list)
 
 
 def _cleanup_old_attempts():
-    """Remove expired login attempts from tracking."""
+    """从跟踪记录中移除过期的登录尝试。"""
     now = time.time()
     cutoff = now - _LOGIN_WINDOW_SECONDS
     for ip in list(_attempts.keys()):
@@ -38,18 +38,18 @@ def _cleanup_old_attempts():
 
 
 # ---------------------------------------------------------------------------
-# Public API
+# 公共 API
 # ---------------------------------------------------------------------------
 
 
 def check_login(username: str, password: str, remote_ip: str) -> tuple[bool, str]:
-    """Validate login credentials.
+    """验证登录凭据。
 
-    Returns (success, message).
+    返回 (success, message) 元组。
     """
     _cleanup_old_attempts()
 
-    # Check rate limit
+    # 检查速率限制
     attempts = len(_attempts.get(remote_ip, []))
     if attempts >= _MAX_LOGIN_ATTEMPTS:
         remaining = int(_LOGIN_WINDOW_SECONDS - (time.time() - _attempts[remote_ip][0]))
@@ -60,7 +60,7 @@ def check_login(username: str, password: str, remote_ip: str) -> tuple[bool, str
     admin_password = cfg["auth"]["admin_password"]
 
     if username == admin_user and password == admin_password:
-        # Clear attempts on success
+        # 登录成功后清除尝试记录
         _attempts.pop(remote_ip, None)
         session["logged_in"] = True
         session["username"] = username
@@ -69,7 +69,7 @@ def check_login(username: str, password: str, remote_ip: str) -> tuple[bool, str
         log_info(f"用户登录成功: {username}", ip=remote_ip)
         return True, "登录成功"
 
-    # Track failed attempt
+    # 记录失败的尝试
     _attempts[remote_ip].append(time.time())
     remaining = _MAX_LOGIN_ATTEMPTS - len(_attempts[remote_ip])
     log_warning(f"登录失败: 用户='{username}'", ip=remote_ip)
@@ -77,7 +77,7 @@ def check_login(username: str, password: str, remote_ip: str) -> tuple[bool, str
 
 
 def logout():
-    """Clear the current session."""
+    """清除当前会话。"""
     username = session.get("username", "unknown")
     ip = request.remote_addr or "-"
     session.clear()
@@ -85,7 +85,7 @@ def logout():
 
 
 def is_logged_in() -> bool:
-    """Check if the current session is authenticated and not expired."""
+    """检查当前会话是否已认证且未过期。"""
     if not session.get("logged_in"):
         return False
 
@@ -101,21 +101,21 @@ def is_logged_in() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Decorators
+# 装饰器
 # ---------------------------------------------------------------------------
 
 
 def login_required(fn: Callable) -> Callable:
-    """Decorator: require authenticated session.
+    """装饰器：要求已认证的会话。
 
-    Redirects to /login if not logged in.
-    For API routes, returns JSON 401.
+    如果未登录则重定向到 /login。
+    对于 API 路由，返回 JSON 401。
     """
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         if not is_logged_in():
-            # API routes return JSON
+            # API 路由返回 JSON
             if request.path.startswith("/api/"):
                 return {"error": "未登录"}, 401
             return redirect(url_for("web.login_page"))
@@ -125,9 +125,9 @@ def login_required(fn: Callable) -> Callable:
 
 
 def admin_required(fn: Callable) -> Callable:
-    """Decorator: require admin authenticated session.
+    """装饰器：要求管理员已认证的会话。
 
-    Same as @login_required — all authenticated users are admins.
+    与 @login_required 相同 — 所有已认证用户都是管理员。
     """
 
     @functools.wraps(fn)
@@ -142,10 +142,10 @@ def admin_required(fn: Callable) -> Callable:
 
 
 def localhost_required(fn: Callable) -> Callable:
-    """Decorator: restrict route to localhost (127.0.0.1 / ::1) only.
+    """装饰器：限制路由仅允许本地主机 (127.0.0.1 / ::1) 访问。
 
-    This is used for admin management operations (pause, resume, delete).
-    Even authenticated requests from LAN/public are rejected.
+    用于管理操作（暂停、恢复、删除）。
+    即使是来自局域网/公网的已认证请求也会被拒绝。
     """
 
     @functools.wraps(fn)
